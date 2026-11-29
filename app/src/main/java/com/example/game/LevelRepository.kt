@@ -27,6 +27,12 @@ object LevelRepository {
     if (safeLevel == 3) {
       return buildLevel3TrafficJamClassic()
     }
+    if (safeLevel == 4) {
+      return buildLevel4MysteryTrafficJamClassic()
+    }
+    if (safeLevel == 5) {
+      return buildLevel5MysteryTrafficJamClassic()
+    }
     return generateTrafficJamLevel(safeLevel)
   }
 
@@ -225,6 +231,227 @@ object LevelRepository {
       level = 3,
       cols = 11,
       rows = 11,
+      vehicles = specs,
+      conveyorSpeed = 40f,
+      freeSlots = 4,
+      isTutorial = false,
+      tutorialHint = null,
+      isOrthographicLot = true,
+    )
+  }
+
+  /**
+   * Level 4 exact 52-bus Mystery Truck orthographic layout matching the user's Level 4 screenshot:
+   * - 11x12 screen-aligned grid with 19 orthogonal perimeter buses + 33 inner buses rotated at -28°/62°/152°/242°.
+   * - Includes 15 glossy black '?' Mystery Buses that automatically reveal their true color & arrow when unblocked.
+   */
+  private fun buildLevel4MysteryTrafficJamClassic(): LevelDefinition {
+    val cx = 5.92f
+    val cy = 6.45f
+    val thetaRad = Math.toRadians(-28.0)
+    val ux = kotlin.math.cos(thetaRad).toFloat()
+    val uy = kotlin.math.sin(thetaRad).toFloat()
+    val vx = -uy
+    val vy = ux
+
+    fun rotSpec(
+      u: Float,
+      v: Float,
+      color: VehicleColor,
+      angleDeg: Float,
+      fallbackDir: Direction,
+      capacity: Int,
+      isMystery: Boolean = false,
+    ): VehicleSpec {
+      val wx = cx + u * ux + v * vx
+      val wy = cy + u * uy + v * vy
+      return VehicleSpec(
+        x = wx,
+        y = wy,
+        color = color,
+        direction = fallbackDir,
+        capacity = capacity,
+        customAngleDeg = angleDeg,
+        isMystery = isMystery,
+      )
+    }
+
+    val aUPlus = -28f
+    val aUMinus = 152f
+    val aVPlus = 62f
+    val aVMinus = 242f
+
+    val specs =
+      listOf(
+        // Outer Left column (6 vertical UP buses)
+        VehicleSpec(x = 0.78f, y = 1.65f, color = VehicleColor.CYAN, direction = Direction.UP, capacity = 16),
+        VehicleSpec(x = 0.78f, y = 3.25f, color = VehicleColor.WHITE, direction = Direction.UP, capacity = 24),
+        VehicleSpec(x = 0.78f, y = 4.85f, color = VehicleColor.CYAN, direction = Direction.UP, capacity = 16),
+        VehicleSpec(x = 0.78f, y = 6.45f, color = VehicleColor.BLUE, direction = Direction.UP, capacity = 24),
+        VehicleSpec(x = 0.96f, y = 8.65f, color = VehicleColor.WHITE, direction = Direction.UP, capacity = 24),
+        VehicleSpec(x = 0.96f, y = 10.45f, color = VehicleColor.BLUE, direction = Direction.UP, capacity = 24),
+
+        // Outer Top row (4 horizontal RIGHT buses)
+        VehicleSpec(x = 2.60f, y = 0.75f, color = VehicleColor.BLUE, direction = Direction.RIGHT, capacity = 24),
+        VehicleSpec(x = 4.85f, y = 0.75f, color = VehicleColor.BLUE, direction = Direction.RIGHT, capacity = 24),
+        VehicleSpec(x = 7.15f, y = 0.75f, color = VehicleColor.WHITE, direction = Direction.RIGHT, capacity = 24),
+        VehicleSpec(x = 9.45f, y = 0.75f, color = VehicleColor.WHITE, direction = Direction.RIGHT, capacity = 24),
+
+        // Outer Right column (5 vertical DOWN buses)
+        VehicleSpec(x = 11.05f, y = 2.25f, color = VehicleColor.BLUE, direction = Direction.DOWN, capacity = 16),
+        VehicleSpec(x = 10.98f, y = 3.80f, color = VehicleColor.CYAN, direction = Direction.DOWN, capacity = 16),
+        VehicleSpec(x = 10.92f, y = 5.45f, color = VehicleColor.BLUE, direction = Direction.DOWN, capacity = 24),
+        VehicleSpec(x = 10.85f, y = 7.25f, color = VehicleColor.YELLOW, direction = Direction.DOWN, capacity = 24),
+        VehicleSpec(x = 10.78f, y = 9.05f, color = VehicleColor.YELLOW, direction = Direction.DOWN, capacity = 24),
+
+        // Outer Bottom row (4 horizontal LEFT buses)
+        VehicleSpec(x = 2.65f, y = 11.88f, color = VehicleColor.YELLOW, direction = Direction.LEFT, capacity = 24),
+        VehicleSpec(x = 4.85f, y = 11.88f, color = VehicleColor.YELLOW, direction = Direction.LEFT, capacity = 24),
+        VehicleSpec(x = 7.10f, y = 11.88f, color = VehicleColor.WHITE, direction = Direction.LEFT, capacity = 24),
+        VehicleSpec(x = 9.40f, y = 11.88f, color = VehicleColor.BLUE, direction = Direction.LEFT, capacity = 24),
+
+        // Inner Upper-Left u-block (2 visible WHITE + 5 Mystery)
+        rotSpec(-1.05f, -4.37f, VehicleColor.WHITE, aUPlus, Direction.UP_RIGHT, 16, isMystery = false),
+        rotSpec(+0.55f, -4.37f, VehicleColor.BLUE, aUPlus, Direction.UP_RIGHT, 24, isMystery = true),
+        rotSpec(-2.15f, -3.43f, VehicleColor.WHITE, aUPlus, Direction.UP_RIGHT, 24, isMystery = false),
+        rotSpec(-0.50f, -3.43f, VehicleColor.CYAN, aUPlus, Direction.UP_RIGHT, 24, isMystery = true),
+        rotSpec(-2.35f, -2.49f, VehicleColor.YELLOW, aUPlus, Direction.UP_RIGHT, 24, isMystery = true),
+        rotSpec(-0.78f, -2.49f, VehicleColor.WHITE, aUPlus, Direction.UP_RIGHT, 16, isMystery = true),
+        rotSpec(-2.35f, -1.55f, VehicleColor.BLUE, aUPlus, Direction.UP_RIGHT, 24, isMystery = true),
+
+        // Inner Left v-edge (3 Mystery + 1 visible CYAN)
+        rotSpec(-2.62f, -0.25f, VehicleColor.YELLOW, aVMinus, Direction.UP_LEFT, 24, isMystery = true),
+        rotSpec(-2.62f, +1.35f, VehicleColor.CYAN, aVMinus, Direction.UP_LEFT, 24, isMystery = true),
+        rotSpec(-3.56f, +1.70f, VehicleColor.CYAN, aVMinus, Direction.UP_LEFT, 24, isMystery = false),
+        rotSpec(-2.62f, +2.95f, VehicleColor.WHITE, aVMinus, Direction.UP_LEFT, 24, isMystery = true),
+
+        // Inner Center 2x4 v-block (8 small buses)
+        rotSpec(-1.60f, -0.25f, VehicleColor.BLUE, aVMinus, Direction.UP_LEFT, 16, isMystery = false),
+        rotSpec(-0.66f, -0.45f, VehicleColor.WHITE, aVPlus, Direction.DOWN_RIGHT, 16, isMystery = false),
+        rotSpec(+0.28f, -0.65f, VehicleColor.CYAN, aVMinus, Direction.UP_LEFT, 16, isMystery = false),
+        rotSpec(+1.22f, -0.85f, VehicleColor.YELLOW, aVMinus, Direction.UP_LEFT, 16, isMystery = false),
+        rotSpec(-1.60f, +1.09f, VehicleColor.YELLOW, aVMinus, Direction.UP_LEFT, 16, isMystery = false),
+        rotSpec(-0.66f, +0.89f, VehicleColor.BLUE, aVPlus, Direction.DOWN_RIGHT, 16, isMystery = false),
+        rotSpec(+0.28f, +0.69f, VehicleColor.CYAN, aVMinus, Direction.UP_LEFT, 16, isMystery = false),
+        rotSpec(+1.22f, +0.49f, VehicleColor.CYAN, aVMinus, Direction.UP_LEFT, 16, isMystery = false),
+
+        // Inner Upper-Right & Mid-Right v-columns (3 Mystery + 4 visible)
+        rotSpec(+1.22f, -2.35f, VehicleColor.WHITE, aVMinus, Direction.UP_LEFT, 24, isMystery = true),
+        rotSpec(+2.16f, -2.35f, VehicleColor.BLUE, aVMinus, Direction.UP_LEFT, 24, isMystery = true),
+        rotSpec(+2.16f, -0.75f, VehicleColor.YELLOW, aVMinus, Direction.UP_LEFT, 24, isMystery = true),
+        rotSpec(+2.16f, +0.85f, VehicleColor.CYAN, aVPlus, Direction.DOWN_RIGHT, 24, isMystery = false),
+        rotSpec(+3.10f, -1.95f, VehicleColor.YELLOW, aVMinus, Direction.UP_LEFT, 24, isMystery = false),
+        rotSpec(+3.10f, -0.35f, VehicleColor.CYAN, aVMinus, Direction.UP_LEFT, 24, isMystery = false),
+        rotSpec(+3.10f, +1.12f, VehicleColor.YELLOW, aVPlus, Direction.DOWN_RIGHT, 16, isMystery = false),
+
+        // Inner Bottom u-block (4 Mystery + 3 visible)
+        rotSpec(-1.35f, +2.25f, VehicleColor.BLUE, aUPlus, Direction.UP_RIGHT, 16, isMystery = true),
+        rotSpec(+0.05f, +2.25f, VehicleColor.YELLOW, aUPlus, Direction.UP_RIGHT, 16, isMystery = true),
+        rotSpec(-1.30f, +3.19f, VehicleColor.CYAN, aUMinus, Direction.DOWN_LEFT, 24, isMystery = false),
+        rotSpec(+0.30f, +3.19f, VehicleColor.CYAN, aUMinus, Direction.DOWN_LEFT, 24, isMystery = true),
+        rotSpec(+1.90f, +3.19f, VehicleColor.WHITE, aUPlus, Direction.UP_RIGHT, 24, isMystery = true),
+        rotSpec(-0.35f, +4.13f, VehicleColor.BLUE, aUPlus, Direction.UP_RIGHT, 16, isMystery = false),
+        rotSpec(+1.15f, +4.13f, VehicleColor.WHITE, aUPlus, Direction.UP_RIGHT, 24, isMystery = false),
+      )
+
+    return assembleFromSpecs(
+      level = 4,
+      cols = 12,
+      rows = 13,
+      vehicles = specs,
+      conveyorSpeed = 40f,
+      freeSlots = 4,
+      isTutorial = false,
+      tutorialHint = null,
+      isOrthographicLot = true,
+    )
+  }
+
+  /**
+   * Level 5 exact 58-bus Mystery Traffic Jam orthographic layout matching the user's Level 5 screenshot:
+   * - 13x13 screen-aligned grid with 40 orthogonal perimeter buses + 18 inner buses (including 11 diagonal ±40° buses).
+   * - Includes 9 glossy black '?' Mystery Buses blocked at start that reveal sequentially as surrounding lanes clear.
+   * - Exact pixel-matched coordinates, sizes (16/24/40), arrows, and colors (1,624 total seats across 8 colors).
+   */
+  private fun buildLevel5MysteryTrafficJamClassic(): LevelDefinition {
+    val specs =
+      listOf(
+        // Early outer perimeter buses ordered to populate a varied, color-matched initial conveyor stream
+        // Bottom & Right & Top clear outer buses
+        VehicleSpec(x = 1.49f, y = 11.26f, color = VehicleColor.PURPLE, direction = Direction.DOWN, capacity = 40),
+        VehicleSpec(x = 4.04f, y = 11.60f, color = VehicleColor.RED, direction = Direction.DOWN, capacity = 40),
+        VehicleSpec(x = 2.34f, y = 11.42f, color = VehicleColor.BLUE, direction = Direction.DOWN, capacity = 24),
+        VehicleSpec(x = 3.16f, y = 11.42f, color = VehicleColor.PURPLE, direction = Direction.DOWN, capacity = 24),
+        VehicleSpec(x = 8.72f, y = 11.44f, color = VehicleColor.RED, direction = Direction.DOWN, capacity = 24),
+        VehicleSpec(x = 5.79f, y = 11.15f, color = VehicleColor.WHITE, direction = Direction.DOWN, capacity = 40),
+        VehicleSpec(x = 3.13f, y = 1.57f, color = VehicleColor.PURPLE, direction = Direction.UP, capacity = 16),
+        VehicleSpec(x = 11.89f, y = 4.94f, color = VehicleColor.RED, direction = Direction.RIGHT, capacity = 24),
+        VehicleSpec(x = 12.12f, y = 6.84f, color = VehicleColor.PURPLE, direction = Direction.RIGHT, capacity = 40),
+        VehicleSpec(x = 4.13f, y = 1.67f, color = VehicleColor.BLUE, direction = Direction.UP, capacity = 40),
+        VehicleSpec(x = 12.12f, y = 1.94f, color = VehicleColor.CYAN, direction = Direction.LEFT, capacity = 40),
+        VehicleSpec(x = 12.53f, y = 9.37f, color = VehicleColor.ORANGE, direction = Direction.UP, capacity = 24),
+        VehicleSpec(x = 1.40f, y = 7.99f, color = VehicleColor.RED, direction = Direction.LEFT, capacity = 40),
+        VehicleSpec(x = 12.12f, y = 5.94f, color = VehicleColor.WHITE, direction = Direction.RIGHT, capacity = 40),
+
+        // Remaining outer perimeter buses (Top-Left, Left, Bottom, Right, Top-Middle)
+        VehicleSpec(x = 1.17f, y = 0.84f, color = VehicleColor.WHITE, direction = Direction.LEFT, capacity = 40),
+        VehicleSpec(x = 1.17f, y = 1.87f, color = VehicleColor.WHITE, direction = Direction.LEFT, capacity = 40),
+        VehicleSpec(x = 0.69f, y = 3.84f, color = VehicleColor.RED, direction = Direction.UP, capacity = 24),
+        VehicleSpec(x = 1.72f, y = 3.79f, color = VehicleColor.YELLOW, direction = Direction.UP, capacity = 24),
+        VehicleSpec(x = 1.42f, y = 5.48f, color = VehicleColor.BLUE, direction = Direction.LEFT, capacity = 40),
+        VehicleSpec(x = 1.42f, y = 6.52f, color = VehicleColor.BLUE, direction = Direction.LEFT, capacity = 40),
+        VehicleSpec(x = 0.59f, y = 9.57f, color = VehicleColor.GREEN, direction = Direction.UP, capacity = 24),
+        VehicleSpec(x = 1.40f, y = 9.32f, color = VehicleColor.GREEN, direction = Direction.UP, capacity = 16),
+
+        VehicleSpec(x = 0.60f, y = 11.61f, color = VehicleColor.WHITE, direction = Direction.UP, capacity = 16),
+        VehicleSpec(x = 4.94f, y = 11.51f, color = VehicleColor.PURPLE, direction = Direction.DOWN, capacity = 24),
+        VehicleSpec(x = 6.72f, y = 11.43f, color = VehicleColor.BLUE, direction = Direction.DOWN, capacity = 40),
+        VehicleSpec(x = 7.65f, y = 11.14f, color = VehicleColor.PURPLE, direction = Direction.DOWN, capacity = 40),
+        VehicleSpec(x = 9.66f, y = 11.44f, color = VehicleColor.WHITE, direction = Direction.DOWN, capacity = 24),
+        VehicleSpec(x = 11.08f, y = 10.67f, color = VehicleColor.YELLOW, direction = Direction.RIGHT, capacity = 16),
+        VehicleSpec(x = 11.08f, y = 11.69f, color = VehicleColor.PURPLE, direction = Direction.RIGHT, capacity = 16),
+        VehicleSpec(x = 12.52f, y = 11.39f, color = VehicleColor.WHITE, direction = Direction.DOWN, capacity = 40),
+
+        VehicleSpec(x = 11.71f, y = 9.37f, color = VehicleColor.BLUE, direction = Direction.UP, capacity = 24),
+        VehicleSpec(x = 11.22f, y = 0.93f, color = VehicleColor.YELLOW, direction = Direction.LEFT, capacity = 40),
+        VehicleSpec(x = 11.89f, y = 2.96f, color = VehicleColor.BLUE, direction = Direction.RIGHT, capacity = 16),
+        VehicleSpec(x = 11.89f, y = 3.95f, color = VehicleColor.PURPLE, direction = Direction.RIGHT, capacity = 16),
+        VehicleSpec(x = 12.12f, y = 7.92f, color = VehicleColor.RED, direction = Direction.RIGHT, capacity = 40),
+        VehicleSpec(x = 10.35f, y = 2.52f, color = VehicleColor.RED, direction = Direction.UP, capacity = 24),
+
+        VehicleSpec(x = 5.11f, y = 1.48f, color = VehicleColor.RED, direction = Direction.UP, capacity = 16),
+        VehicleSpec(x = 6.60f, y = 1.44f, color = VehicleColor.YELLOW, direction = Direction.LEFT, capacity = 16, customAngleDeg = 180f, isMystery = true),
+        VehicleSpec(x = 8.32f, y = 1.52f, color = VehicleColor.RED, direction = Direction.UP, capacity = 16),
+        VehicleSpec(x = 9.33f, y = 1.65f, color = VehicleColor.PURPLE, direction = Direction.UP, capacity = 40),
+
+        // Inner ring & diagonal ±40° core (18 buses including 8 inner Mystery buses)
+        VehicleSpec(x = 3.55f, y = 4.20f, color = VehicleColor.GREEN, direction = Direction.UP_RIGHT, capacity = 24, customAngleDeg = 320f),
+        VehicleSpec(x = 5.59f, y = 2.94f, color = VehicleColor.GREEN, direction = Direction.UP_RIGHT, capacity = 24, customAngleDeg = 320f),
+        VehicleSpec(x = 7.59f, y = 2.83f, color = VehicleColor.CYAN, direction = Direction.UP_LEFT, capacity = 24, customAngleDeg = 220f, isMystery = true),
+        VehicleSpec(x = 9.72f, y = 4.20f, color = VehicleColor.PURPLE, direction = Direction.UP_LEFT, capacity = 24, customAngleDeg = 220f),
+        VehicleSpec(x = 5.64f, y = 4.59f, color = VehicleColor.PURPLE, direction = Direction.UP_RIGHT, capacity = 24, customAngleDeg = 320f),
+        VehicleSpec(x = 7.67f, y = 4.63f, color = VehicleColor.YELLOW, direction = Direction.UP_LEFT, capacity = 24, customAngleDeg = 220f),
+
+        VehicleSpec(x = 3.28f, y = 6.34f, color = VehicleColor.BLUE, direction = Direction.UP, capacity = 24),
+        VehicleSpec(x = 10.28f, y = 6.42f, color = VehicleColor.BLUE, direction = Direction.UP, capacity = 24),
+        VehicleSpec(x = 6.66f, y = 5.61f, color = VehicleColor.WHITE, direction = Direction.UP, capacity = 24, customAngleDeg = 270f, isMystery = true),
+        VehicleSpec(x = 8.66f, y = 5.87f, color = VehicleColor.GREEN, direction = Direction.UP_RIGHT, capacity = 24, customAngleDeg = 320f, isMystery = true),
+        VehicleSpec(x = 6.19f, y = 7.53f, color = VehicleColor.RED, direction = Direction.UP, capacity = 16),
+
+        VehicleSpec(x = 4.03f, y = 7.85f, color = VehicleColor.ORANGE, direction = Direction.LEFT, capacity = 40, customAngleDeg = 180f, isMystery = true),
+        VehicleSpec(x = 9.31f, y = 7.82f, color = VehicleColor.BLUE, direction = Direction.RIGHT, capacity = 40, customAngleDeg = 0f, isMystery = true),
+
+        VehicleSpec(x = 2.77f, y = 9.64f, color = VehicleColor.WHITE, direction = Direction.UP_LEFT, capacity = 24, customAngleDeg = 220f),
+        VehicleSpec(x = 4.87f, y = 9.30f, color = VehicleColor.PURPLE, direction = Direction.UP_RIGHT, capacity = 24, customAngleDeg = 320f, isMystery = true),
+        VehicleSpec(x = 6.69f, y = 9.21f, color = VehicleColor.RED, direction = Direction.DOWN, capacity = 24, customAngleDeg = 90f, isMystery = true),
+        VehicleSpec(x = 8.33f, y = 9.30f, color = VehicleColor.YELLOW, direction = Direction.UP_LEFT, capacity = 24, customAngleDeg = 220f, isMystery = true),
+        VehicleSpec(x = 10.36f, y = 9.48f, color = VehicleColor.RED, direction = Direction.UP_RIGHT, capacity = 24, customAngleDeg = 320f),
+      )
+
+    return assembleFromSpecs(
+      level = 5,
+      cols = 13,
+      rows = 13,
       vehicles = specs,
       conveyorSpeed = 40f,
       freeSlots = 4,
@@ -494,7 +721,18 @@ object LevelRepository {
     var nextId = 1
     val active =
       vehicles
-        .map { VehicleEntity(nextId++, it.color, it.direction, it.capacity, it.x, it.y) }
+        .map {
+          VehicleEntity(
+            id = nextId++,
+            color = it.color,
+            direction = it.direction,
+            capacity = it.capacity,
+            x = it.x,
+            y = it.y,
+            customAngleDeg = it.customAngleDeg,
+            isMystery = it.isMystery,
+          )
+        }
         .toMutableList()
     val order = mutableListOf<Pair<VehicleColor, Int>>()
 

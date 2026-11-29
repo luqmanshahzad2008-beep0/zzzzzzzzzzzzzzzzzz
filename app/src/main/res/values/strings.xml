@@ -13,6 +13,15 @@
     <string name="board_unlocked_ok_button">OK</string>
     <string name="refresh_unlocked_card_desc">Refresh booster unlocked</string>
     <string name="refresh_booster_desc">Shuffle truck positions.</string>
+    <string name="mystery_truck_card_desc">Mystery Truck unlocked</string>
+    <string name="mystery_truck_title">Mystery Truck</string>
+    <string name="mystery_truck_unlocked_label">UNLOCKED!</string>
+    <string name="mystery_truck_desc">Mystery trucks reveal their color\nonly when they can drive away.</string>
+    <string name="mystery_truck_continue_button">CONTINUE</string>
+    <string name="remove_unlocked_card_desc">Remove booster unlocked</string>
+    <string name="remove_unlocked_title">Remove</string>
+    <string name="remove_unlocked_desc">Use a helicopter to move a truck\ninto the VIP buffer slot.</string>
+    <string name="remove_unlocked_ok_button">OK</string>
     <string name="shop_top_banner_desc">Shop banner</string>
     <string name="shop_close_desc">Close Shop</string>
     <string name="shop_starter_pack_title">Starter Pack</string>

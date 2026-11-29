@@ -596,6 +596,7 @@ object IsoBusSpriteFactory {
     angleDeg: Float,
     lengthInCells: Float,
     widthInCells: Float = 0.84f,
+    isMystery: Boolean = false,
   ): ImageBitmap {
     val size = OrthoProjection.SPRITE_SIZE_PX
     val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
@@ -617,7 +618,7 @@ object IsoBusSpriteFactory {
       return PointF(sx, sy)
     }
 
-    val pal = orthoPaletteFor(busColor)
+    val pal = if (isMystery) orthoMysteryPalette() else orthoPaletteFor(busColor)
     val halfL = (lengthInCells * 0.470f).coerceIn(0.45f, 0.90f)
     val halfW = (widthInCells * 0.460f).coerceIn(0.32f, 0.44f)
     val cornerR = (halfW * 0.34f).coerceIn(0.11f, 0.16f)
@@ -933,14 +934,26 @@ object IsoBusSpriteFactory {
       },
     )
 
-    // 7. Crisp White Roof Arrow scaled neatly for short/medium/long buses
-    drawOrthoRoofArrow(
-      canvas = canvas,
-      zRoof = zRoof + 0.005f,
-      halfL = halfL,
-      halfW = halfW,
-      proj = ::proj,
-    )
+    // 7. Crisp White Roof Arrow (or Mystery '?' glyph when hidden)
+    if (isMystery) {
+      drawOrthoRoofQuestionMark(
+        canvas = canvas,
+        zRoof = zRoof + 0.005f,
+        halfL = halfL,
+        halfW = halfW,
+        fx = fx,
+        fy = fy,
+        proj = ::proj,
+      )
+    } else {
+      drawOrthoRoofArrow(
+        canvas = canvas,
+        zRoof = zRoof + 0.005f,
+        halfL = halfL,
+        halfW = halfW,
+        proj = ::proj,
+      )
+    }
 
     return bmp.asImageBitmap()
   }
@@ -1701,6 +1714,110 @@ object IsoBusSpriteFactory {
       },
     )
   }
+
+  private fun drawOrthoRoofQuestionMark(
+    canvas: Canvas,
+    zRoof: Float,
+    halfL: Float,
+    halfW: Float,
+    fx: Float,
+    fy: Float,
+    proj: (Float, Float, Float) -> PointF,
+  ) {
+    // Keep '?' oriented consistently along the upper/rightward half-plane so it never hints hidden bus direction
+    val flip = if (fx < -0.02f || (abs(fx) <= 0.02f && fy > 0f)) -1f else 1f
+    val scaleL = (halfL * 0.56f).coerceIn(0.30f, 0.45f)
+    val scaleW = (halfW * 0.62f).coerceIn(0.20f, 0.27f)
+
+    fun pt(u: Float, v: Float): PointF = proj(u * scaleL * flip, v * scaleW * flip, zRoof)
+
+    // Hook curve of '?' in normalized (u = bottom..top, v = left..right) coordinates
+    val hookPts =
+      listOf(
+        Vec2(0.46f, -0.56f),
+        Vec2(0.76f, -0.34f),
+        Vec2(0.84f, 0.04f),
+        Vec2(0.72f, 0.44f),
+        Vec2(0.40f, 0.58f),
+        Vec2(0.14f, 0.40f),
+        Vec2(-0.04f, 0.04f),
+        Vec2(-0.22f, -0.02f),
+      )
+
+    val hookPath = Path()
+    hookPts.forEachIndexed { idx, p ->
+      val sp = pt(p.l, p.w)
+      if (idx == 0) hookPath.moveTo(sp.x, sp.y) else hookPath.lineTo(sp.x, sp.y)
+    }
+
+    val shadowPath = Path()
+    hookPts.forEachIndexed { idx, p ->
+      val sp = pt(p.l, p.w)
+      if (idx == 0) shadowPath.moveTo(sp.x + 1.4f, sp.y + 2.4f)
+      else shadowPath.lineTo(sp.x + 1.4f, sp.y + 2.4f)
+    }
+
+    canvas.drawPath(
+      shadowPath,
+      Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 14.5f
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+        color = AndroidColor.argb(120, 4, 6, 12)
+      },
+    )
+    canvas.drawPath(
+      hookPath,
+      Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 15.5f
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+        color = AndroidColor.rgb(10, 12, 18)
+      },
+    )
+    canvas.drawPath(
+      hookPath,
+      Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        strokeWidth = 10.5f
+        strokeCap = Paint.Cap.ROUND
+        strokeJoin = Paint.Join.ROUND
+        color = AndroidColor.WHITE
+      },
+    )
+
+    val dotCenter = pt(-0.62f, -0.02f)
+    canvas.drawCircle(
+      dotCenter.x + 1.4f,
+      dotCenter.y + 2.4f,
+      7.2f,
+      Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AndroidColor.argb(120, 4, 6, 12) },
+    )
+    canvas.drawCircle(
+      dotCenter.x,
+      dotCenter.y,
+      8.0f,
+      Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AndroidColor.rgb(10, 12, 18) },
+    )
+    canvas.drawCircle(
+      dotCenter.x,
+      dotCenter.y,
+      5.5f,
+      Paint(Paint.ANTI_ALIAS_FLAG).apply { color = AndroidColor.WHITE },
+    )
+  }
+
+  private fun orthoMysteryPalette(): Palette =
+    Palette(
+      roofBright = AndroidColor.rgb(92, 98, 114),
+      roofMain = AndroidColor.rgb(34, 38, 48),
+      sideSun = AndroidColor.rgb(24, 28, 36),
+      sideShade = AndroidColor.rgb(14, 16, 22),
+      deepContour = AndroidColor.rgb(4, 6, 10),
+      taillightGlow = AndroidColor.rgb(190, 48, 56),
+    )
 
   private fun orthoPaletteFor(color: VehicleColor): Palette {
     return when (color) {

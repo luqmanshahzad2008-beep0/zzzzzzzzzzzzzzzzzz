@@ -566,6 +566,595 @@ fun RefreshUnlockedDialog(
 }
 
 @Composable
+fun MysteryTruckUnlockedDialog(
+  onDismiss: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  BackHandler { onDismiss() }
+
+  val cardPopScale = remember { Animatable(0.84f) }
+  LaunchedEffect(Unit) {
+    cardPopScale.animateTo(
+      targetValue = 1f,
+      animationSpec = spring(
+        dampingRatio = Spring.DampingRatioMediumBouncy,
+        stiffness = Spring.StiffnessMediumLow,
+      ),
+    )
+  }
+
+  val backdropInteraction = remember { MutableInteractionSource() }
+  val cardInteraction = remember { MutableInteractionSource() }
+  val continueInteraction = remember { MutableInteractionSource() }
+  val continuePressed by continueInteraction.collectIsPressedAsState()
+  val continueScale by animateFloatAsState(
+    if (continuePressed) 0.92f else 1f,
+    spring(),
+    label = "mystery_truck_continue_scale",
+  )
+
+  BoxWithConstraints(
+    modifier =
+      modifier
+        .fillMaxSize()
+        .background(Color.Black.copy(alpha = 0.85f))
+        .clickable(
+          interactionSource = backdropInteraction,
+          indication = null,
+          onClick = {},
+        )
+        .windowInsetsPadding(WindowInsets.statusBars)
+        .windowInsetsPadding(WindowInsets.displayCutout)
+        .windowInsetsPadding(WindowInsets.navigationBars)
+        .testTag("mystery_truck_unlocked_dim_backdrop"),
+    contentAlignment = Alignment.Center,
+  ) {
+    val cardAspect = 408f / 612f
+    val targetCardW = minOf(maxWidth * 0.88f, 385.dp, (maxHeight * 0.88f) * cardAspect)
+    BoxWithConstraints(
+      modifier =
+        Modifier
+          .offset(y = -(maxHeight * 0.014f))
+          .width(targetCardW)
+          .aspectRatio(cardAspect)
+          .scale(cardPopScale.value)
+          .clickable(
+            interactionSource = cardInteraction,
+            indication = null,
+            onClick = {},
+          )
+          .testTag("mystery_truck_unlocked_dialog"),
+    ) {
+      val cardW = maxWidth
+      val cardH = maxHeight
+
+      // 1. Red starburst panel with top ribbon & yellow stars
+      Image(
+        painter = painterResource(id = R.drawable.popup_mystery_truck_panel),
+        contentDescription = stringResource(R.string.mystery_truck_card_desc),
+        contentScale = ContentScale.Fit,
+        modifier = Modifier.fillMaxSize(),
+      )
+
+      // 2. Curved "Mystery Truck" text on the top ribbon + subtle 4-point sparkles matching reference
+      val context = LocalContext.current
+      val lilitaTypeface = remember(context) {
+        ResourcesCompat.getFont(context, R.font.lilita_one) ?: Typeface.DEFAULT_BOLD
+      }
+      val ribbonTitle = stringResource(R.string.mystery_truck_title)
+
+      Canvas(
+        modifier =
+          Modifier
+            .fillMaxSize()
+            .semantics { contentDescription = ribbonTitle }
+            .testTag("mystery_truck_ribbon_title"),
+      ) {
+        val w = size.width
+        val h = size.height
+
+        // Sparkles matching the reference card placement
+        fun drawSparkle(cx: Float, cy: Float, radius: Float, alpha: Float = 0.95f) {
+          val inner = radius * 0.24f
+          val path =
+            Path().apply {
+              moveTo(cx, cy - radius)
+              lineTo(cx + inner, cy - inner)
+              lineTo(cx + radius, cy)
+              lineTo(cx + inner, cy + inner)
+              lineTo(cx, cy + radius)
+              lineTo(cx - inner, cy + inner)
+              lineTo(cx - radius, cy)
+              lineTo(cx - inner, cy - inner)
+              close()
+            }
+          drawPath(path = path, color = Color.White.copy(alpha = alpha))
+        }
+
+        // Ribbon sparkles near stars
+        drawSparkle(w * 0.252f, h * 0.055f, w * 0.018f, 0.9f)
+        drawSparkle(w * 0.742f, h * 0.055f, w * 0.022f, 0.95f)
+        // Sparkles flanking "UNLOCKED!"
+        drawSparkle(w * 0.195f, h * 0.205f, w * 0.032f, 0.95f)
+        drawSparkle(w * 0.790f, h * 0.212f, w * 0.030f, 0.95f)
+        // Sparkles around the Mystery Truck
+        drawSparkle(w * 0.295f, h * 0.365f, w * 0.024f, 0.92f)
+        drawSparkle(w * 0.695f, h * 0.562f, w * 0.020f, 0.88f)
+
+        val basePaint =
+          Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = lilitaTypeface
+            textAlign = Paint.Align.CENTER
+            letterSpacing = 0.01f
+          }
+
+        var textSizePx = w * 0.098f
+        basePaint.textSize = textSizePx
+        val maxRibbonTextW = w * 0.475f
+        val measured = basePaint.measureText(ribbonTitle)
+        if (measured > maxRibbonTextW && measured > 0f) {
+          textSizePx *= (maxRibbonTextW / measured)
+          basePaint.textSize = textSizePx
+        }
+
+        val arcStartX = w * 0.245f
+        val arcEndX = w * 0.755f
+        val endBaselineY = h * 0.106f
+        val midBaselineY = h * 0.085f
+        val ctrlY = 2f * midBaselineY - endBaselineY
+        val ribbonArcPath =
+          AndroidPath().apply {
+            moveTo(arcStartX, endBaselineY)
+            quadTo(w * 0.50f, ctrlY, arcEndX, endBaselineY)
+          }
+
+        val shadowPaint =
+          Paint(basePaint).apply {
+            style = Paint.Style.STROKE
+            strokeJoin = Paint.Join.ROUND
+            strokeCap = Paint.Cap.ROUND
+            strokeWidth = textSizePx * 0.24f
+            color = Color(0xFF280305).toArgb()
+          }
+        val outlinePaint =
+          Paint(basePaint).apply {
+            style = Paint.Style.STROKE
+            strokeJoin = Paint.Join.ROUND
+            strokeCap = Paint.Cap.ROUND
+            strokeWidth = textSizePx * 0.20f
+            color = Color(0xFF141824).toArgb()
+          }
+        val fillPaint =
+          Paint(basePaint).apply {
+            style = Paint.Style.FILL
+            color = android.graphics.Color.WHITE
+          }
+
+        drawIntoCanvas { canvas ->
+          val native = canvas.nativeCanvas
+          native.drawTextOnPath(ribbonTitle, ribbonArcPath, 0f, h * 0.0045f, shadowPaint)
+          native.drawTextOnPath(ribbonTitle, ribbonArcPath, 0f, 0f, outlinePaint)
+          native.drawTextOnPath(ribbonTitle, ribbonArcPath, 0f, 0f, fillPaint)
+        }
+      }
+
+      // 3. "UNLOCKED!" text centered cleanly below the ribbon
+      val unlockedLabel = stringResource(R.string.mystery_truck_unlocked_label)
+      val unlockedStyle =
+        MaterialTheme.typography.headlineMedium.copy(
+          fontFamily = LilitaOneFontFamily,
+          fontSize = (cardW.value * 0.095f).coerceIn(22f, 36f).sp,
+          fontWeight = FontWeight.Normal,
+          letterSpacing = 0.6.sp,
+        )
+      Box(
+        modifier =
+          Modifier
+            .align(Alignment.TopCenter)
+            .offset(y = cardH * 0.184f)
+            .testTag("mystery_truck_unlocked_heading"),
+        contentAlignment = Alignment.Center,
+      ) {
+        Text(
+          text = unlockedLabel,
+          style = unlockedStyle.copy(drawStyle = Stroke(width = 8.5f, join = StrokeJoin.Round)),
+          color = Color(0xFF1E0205),
+          maxLines = 1,
+          modifier = Modifier.offset(y = 2.dp),
+        )
+        Text(
+          text = unlockedLabel,
+          style = unlockedStyle.copy(drawStyle = Stroke(width = 7.5f, join = StrokeJoin.Round)),
+          color = Color(0xFF141824),
+          maxLines = 1,
+        )
+        Text(
+          text = unlockedLabel,
+          style = unlockedStyle,
+          color = Color.White,
+          maxLines = 1,
+        )
+      }
+
+      // 4. Glossy black Mystery Bus in the center starburst
+      val busW = cardW * 0.56f
+      val busH = busW * (509f / 490f)
+      Image(
+        painter = painterResource(id = R.drawable.img_mystery_truck_bus),
+        contentDescription = stringResource(R.string.mystery_truck_title),
+        contentScale = ContentScale.Fit,
+        modifier =
+          Modifier
+            .align(Alignment.TopCenter)
+            .offset(y = cardH * 0.455f - busH * 0.5f)
+            .size(width = busW, height = busH)
+            .testTag("mystery_truck_bus_image"),
+      )
+
+      // 5. Description text below the bus
+      val descText = stringResource(R.string.mystery_truck_desc)
+      val descStyle =
+        MaterialTheme.typography.titleMedium.copy(
+          fontFamily = LilitaOneFontFamily,
+          fontSize = (cardW.value * 0.052f).coerceIn(14f, 20f).sp,
+          lineHeight = (cardW.value * 0.064f).coerceIn(17f, 25f).sp,
+          fontWeight = FontWeight.Normal,
+          textAlign = TextAlign.Center,
+        )
+      Box(
+        modifier =
+          Modifier
+            .align(Alignment.TopCenter)
+            .offset(y = cardH * 0.665f)
+            .fillMaxWidth()
+            .padding(horizontal = cardW * 0.085f)
+            .testTag("mystery_truck_description"),
+        contentAlignment = Alignment.Center,
+      ) {
+        Text(
+          text = descText,
+          style = descStyle.copy(drawStyle = Stroke(width = 6.0f, join = StrokeJoin.Round)),
+          color = Color(0xFF1E0205),
+          textAlign = TextAlign.Center,
+          modifier = Modifier.offset(y = 1.5.dp),
+        )
+        Text(
+          text = descText,
+          style = descStyle.copy(drawStyle = Stroke(width = 5.2f, join = StrokeJoin.Round)),
+          color = Color(0xFF141824),
+          textAlign = TextAlign.Center,
+        )
+        Text(
+          text = descText,
+          style = descStyle,
+          color = Color.White,
+          textAlign = TextAlign.Center,
+        )
+      }
+
+      // 6. Glossy green "CONTINUE" button at the bottom matching the reference image
+      val continueBtnW = cardW * 0.62f
+      val continueBtnH = continueBtnW * (299f / 834f)
+      val continueTouchH = maxOf(continueBtnH, 48.dp)
+
+      Box(
+        modifier =
+          Modifier
+            .align(Alignment.TopCenter)
+            .offset(y = cardH * 0.858f - continueTouchH * 0.5f)
+            .size(width = maxOf(continueBtnW, 48.dp), height = continueTouchH)
+            .scale(continueScale)
+            .clickable(
+              interactionSource = continueInteraction,
+              indication = null,
+              onClick = onDismiss,
+            )
+            .testTag("mystery_truck_continue_button"),
+        contentAlignment = Alignment.Center,
+      ) {
+        Box(
+          modifier = Modifier.size(width = continueBtnW, height = continueBtnH),
+          contentAlignment = Alignment.Center,
+        ) {
+          Image(
+            painter = painterResource(id = R.drawable.btn_mystery_truck_continue),
+            contentDescription = stringResource(R.string.mystery_truck_continue_button),
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier.fillMaxSize(),
+          )
+          val continueLabel = stringResource(R.string.mystery_truck_continue_button)
+          val continueTextStyle =
+            MaterialTheme.typography.titleLarge.copy(
+              fontFamily = LilitaOneFontFamily,
+              fontSize = (continueBtnH.value * 0.42f).coerceIn(18f, 28f).sp,
+              fontWeight = FontWeight.Normal,
+              letterSpacing = 0.8.sp,
+            )
+          Box(
+            modifier = Modifier.fillMaxSize().padding(bottom = continueBtnH * 0.04f),
+            contentAlignment = Alignment.Center,
+          ) {
+            Text(
+              text = continueLabel,
+              style = continueTextStyle.copy(drawStyle = Stroke(width = 7.0f, join = StrokeJoin.Round)),
+              color = Color(0xFF0A4D18),
+              maxLines = 1,
+              modifier = Modifier.offset(y = 1.5.dp),
+            )
+            Text(
+              text = continueLabel,
+              style = continueTextStyle.copy(drawStyle = Stroke(width = 6.2f, join = StrokeJoin.Round)),
+              color = Color(0xFF0F5E1D),
+              maxLines = 1,
+            )
+            Text(
+              text = continueLabel,
+              style = continueTextStyle,
+              color = Color.White,
+              maxLines = 1,
+            )
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
+fun RemoveUnlockedDialog(
+  onDismiss: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  BackHandler { onDismiss() }
+
+  val cardPopScale = remember { Animatable(0.84f) }
+  LaunchedEffect(Unit) {
+    cardPopScale.animateTo(
+      targetValue = 1f,
+      animationSpec = spring(
+        dampingRatio = Spring.DampingRatioMediumBouncy,
+        stiffness = Spring.StiffnessMediumLow,
+      ),
+    )
+  }
+
+  val backdropInteraction = remember { MutableInteractionSource() }
+  val cardInteraction = remember { MutableInteractionSource() }
+  val okInteraction = remember { MutableInteractionSource() }
+  val okPressed by okInteraction.collectIsPressedAsState()
+  val okScale by animateFloatAsState(
+    if (okPressed) 0.92f else 1f,
+    spring(),
+    label = "remove_unlocked_ok_scale",
+  )
+
+  BoxWithConstraints(
+    modifier =
+      modifier
+        .fillMaxSize()
+        .background(Color.Black.copy(alpha = 0.85f))
+        .clickable(
+          interactionSource = backdropInteraction,
+          indication = null,
+          onClick = {},
+        )
+        .windowInsetsPadding(WindowInsets.statusBars)
+        .windowInsetsPadding(WindowInsets.displayCutout)
+        .windowInsetsPadding(WindowInsets.navigationBars)
+        .testTag("remove_unlocked_dim_backdrop"),
+    contentAlignment = Alignment.Center,
+  ) {
+    val cardAspect = 1024f / 1535f
+    val targetCardW = minOf(maxWidth * 0.88f, 385.dp, (maxHeight * 0.88f) * cardAspect)
+    BoxWithConstraints(
+      modifier =
+        Modifier
+          .offset(y = -(maxHeight * 0.014f))
+          .width(targetCardW)
+          .aspectRatio(cardAspect)
+          .scale(cardPopScale.value)
+          .clickable(
+            interactionSource = cardInteraction,
+            indication = null,
+            onClick = {},
+          )
+          .testTag("remove_unlocked_dialog"),
+    ) {
+      val cardW = maxWidth
+      val cardH = maxHeight
+
+      // 1. Red starburst VIP Unlocked panel (top ribbon, yellow UNLOCKED! banner, VIP icon, open bottom area)
+      Image(
+        painter = painterResource(id = R.drawable.popup_remove_unlocked),
+        contentDescription = stringResource(R.string.remove_unlocked_card_desc),
+        contentScale = ContentScale.Fit,
+        modifier = Modifier.fillMaxSize(),
+      )
+
+      // 2. Curved "Remove" title centered between the two yellow stars on the top red ribbon
+      val context = LocalContext.current
+      val lilitaTypeface = remember(context) {
+        ResourcesCompat.getFont(context, R.font.lilita_one) ?: Typeface.DEFAULT_BOLD
+      }
+      val ribbonTitle = stringResource(R.string.remove_unlocked_title)
+
+      Canvas(
+        modifier =
+          Modifier
+            .fillMaxSize()
+            .semantics { contentDescription = ribbonTitle }
+            .testTag("remove_unlocked_ribbon_title"),
+      ) {
+        val w = size.width
+        val h = size.height
+
+        val basePaint =
+          Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = lilitaTypeface
+            textAlign = Paint.Align.CENTER
+            letterSpacing = 0.01f
+          }
+
+        var textSizePx = w * 0.132f
+        basePaint.textSize = textSizePx
+        val maxRibbonTextW = w * 0.45f
+        val measured = basePaint.measureText(ribbonTitle)
+        if (measured > maxRibbonTextW && measured > 0f) {
+          textSizePx *= (maxRibbonTextW / measured)
+          basePaint.textSize = textSizePx
+        }
+
+        val arcStartX = w * 0.27f
+        val arcEndX = w * 0.73f
+        val endBaselineY = h * 0.101f
+        val midBaselineY = h * 0.089f
+        val ctrlY = 2f * midBaselineY - endBaselineY
+        val ribbonArcPath =
+          AndroidPath().apply {
+            moveTo(arcStartX, endBaselineY)
+            quadTo(w * 0.50f, ctrlY, arcEndX, endBaselineY)
+          }
+
+        val shadowPaint =
+          Paint(basePaint).apply {
+            style = Paint.Style.STROKE
+            strokeJoin = Paint.Join.ROUND
+            strokeCap = Paint.Cap.ROUND
+            strokeWidth = textSizePx * 0.23f
+            color = Color(0xFF280305).toArgb()
+          }
+        val outlinePaint =
+          Paint(basePaint).apply {
+            style = Paint.Style.STROKE
+            strokeJoin = Paint.Join.ROUND
+            strokeCap = Paint.Cap.ROUND
+            strokeWidth = textSizePx * 0.19f
+            color = Color(0xFF141824).toArgb()
+          }
+        val fillPaint =
+          Paint(basePaint).apply {
+            style = Paint.Style.FILL
+            color = android.graphics.Color.WHITE
+          }
+
+        drawIntoCanvas { canvas ->
+          val native = canvas.nativeCanvas
+          native.drawTextOnPath(ribbonTitle, ribbonArcPath, 0f, h * 0.0045f, shadowPaint)
+          native.drawTextOnPath(ribbonTitle, ribbonArcPath, 0f, 0f, outlinePaint)
+          native.drawTextOnPath(ribbonTitle, ribbonArcPath, 0f, 0f, fillPaint)
+        }
+      }
+
+      // 3. Description text below the VIP icon box; bottom space left open for the OK button
+      val descText = stringResource(R.string.remove_unlocked_desc)
+      val descStyle =
+        MaterialTheme.typography.titleMedium.copy(
+          fontFamily = LilitaOneFontFamily,
+          fontSize = (cardW.value * 0.050f).coerceIn(13.5f, 19f).sp,
+          lineHeight = (cardW.value * 0.064f).coerceIn(17f, 24f).sp,
+          fontWeight = FontWeight.Normal,
+          textAlign = TextAlign.Center,
+        )
+      Box(
+        modifier =
+          Modifier
+            .align(Alignment.TopCenter)
+            .offset(y = cardH * 0.678f)
+            .fillMaxWidth()
+            .padding(horizontal = cardW * 0.085f)
+            .testTag("remove_unlocked_description"),
+        contentAlignment = Alignment.Center,
+      ) {
+        Text(
+          text = descText,
+          style = descStyle.copy(drawStyle = Stroke(width = 6.0f, join = StrokeJoin.Round)),
+          color = Color(0xFF1E0205),
+          textAlign = TextAlign.Center,
+          modifier = Modifier.offset(y = 1.5.dp),
+        )
+        Text(
+          text = descText,
+          style = descStyle.copy(drawStyle = Stroke(width = 5.2f, join = StrokeJoin.Round)),
+          color = Color(0xFF141824),
+          textAlign = TextAlign.Center,
+        )
+        Text(
+          text = descText,
+          style = descStyle,
+          color = Color.White,
+          textAlign = TextAlign.Center,
+        )
+      }
+
+      // 4. Glossy green rounded "OK" button at the bottom matching the reference popup
+      val okBtnW = cardW * 0.58f
+      val okBtnH = okBtnW * (299f / 834f)
+      val okTouchH = maxOf(okBtnH, 48.dp)
+
+      Box(
+        modifier =
+          Modifier
+            .align(Alignment.TopCenter)
+            .offset(y = cardH * 0.862f - okTouchH * 0.5f)
+            .size(width = maxOf(okBtnW, 48.dp), height = okTouchH)
+            .scale(okScale)
+            .clickable(
+              interactionSource = okInteraction,
+              indication = null,
+              onClick = onDismiss,
+            )
+            .testTag("remove_unlocked_ok_button"),
+        contentAlignment = Alignment.Center,
+      ) {
+        Box(
+          modifier = Modifier.size(width = okBtnW, height = okBtnH),
+          contentAlignment = Alignment.Center,
+        ) {
+          Image(
+            painter = painterResource(id = R.drawable.btn_mystery_truck_continue),
+            contentDescription = stringResource(R.string.remove_unlocked_ok_button),
+            contentScale = ContentScale.FillBounds,
+            modifier = Modifier.fillMaxSize(),
+          )
+          val okLabel = stringResource(R.string.remove_unlocked_ok_button)
+          val okTextStyle =
+            MaterialTheme.typography.titleLarge.copy(
+              fontFamily = LilitaOneFontFamily,
+              fontSize = (okBtnH.value * 0.52f).coerceIn(20f, 32f).sp,
+              fontWeight = FontWeight.Normal,
+              letterSpacing = 0.8.sp,
+            )
+          Box(
+            modifier = Modifier.fillMaxSize().padding(bottom = okBtnH * 0.04f),
+            contentAlignment = Alignment.Center,
+          ) {
+            Text(
+              text = okLabel,
+              style = okTextStyle.copy(drawStyle = Stroke(width = 7.5f, join = StrokeJoin.Round)),
+              color = Color(0xFF0A4D18),
+              maxLines = 1,
+              modifier = Modifier.offset(y = 1.5.dp),
+            )
+            Text(
+              text = okLabel,
+              style = okTextStyle.copy(drawStyle = Stroke(width = 6.5f, join = StrokeJoin.Round)),
+              color = Color(0xFF0F5E1D),
+              maxLines = 1,
+            )
+            Text(
+              text = okLabel,
+              style = okTextStyle,
+              color = Color.White,
+              maxLines = 1,
+            )
+          }
+        }
+      }
+    }
+  }
+}
+
+@Composable
 fun WinLevelDialog(
   levelNumber: Int,
   @Suppress("UNUSED_PARAMETER") stars: Int,

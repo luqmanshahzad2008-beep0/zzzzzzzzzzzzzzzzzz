@@ -89,6 +89,8 @@ import com.example.game.TunnelState
 import com.example.game.VehicleColor
 import com.example.game.VehicleEntity
 import com.example.game.VehicleStage
+import com.example.game.VipHeliPhase
+import com.example.game.VipHelicopterState
 import com.example.game.WaitingSlotState
 import com.example.game.buildBusExitPath
 import com.example.game.exitEase
@@ -812,6 +814,7 @@ fun WaitingSlotsRow(
   slots: List<WaitingSlotState>,
   vehicles: List<VehicleEntity>,
   jumpingPassengers: List<JumpingPassenger> = emptyList(),
+  isVipSelectionActive: Boolean = false,
   onSlotTap: (Int) -> Unit,
   modifier: Modifier = Modifier,
 ) {
@@ -965,6 +968,24 @@ fun WaitingSlotsRow(
               )
             }
           }
+        } else if (slot.kind == SlotKind.VIP && isVipSelectionActive && occupant == null) {
+          Canvas(modifier = Modifier.fillMaxSize()) {
+            rotate(SLOT_CARD_TILT_DEG, pivot = Offset(size.width * 0.5f, size.height * 0.5f)) {
+              drawRoundRect(
+                color = GoldCoin.copy(alpha = 0.28f),
+                topLeft = Offset(size.width * 0.12f, size.height * 0.11f),
+                size = Size(size.width * 0.76f, size.height * 0.78f),
+                cornerRadius = CornerRadius(8.dp.toPx()),
+              )
+              drawRoundRect(
+                color = Color(0xFFFFF176),
+                topLeft = Offset(size.width * 0.12f, size.height * 0.11f),
+                size = Size(size.width * 0.76f, size.height * 0.78f),
+                cornerRadius = CornerRadius(8.dp.toPx()),
+                style = Stroke(width = 2.4.dp.toPx()),
+              )
+            }
+          }
         } else if (slot.kind == SlotKind.VIP && slot.unlocked && occupant == null) {
           Box(
             modifier =
@@ -982,7 +1003,7 @@ fun WaitingSlotsRow(
           }
         }
 
-        if (showOccupant && occupant != null) {
+        if (showOccupant) {
           val arriveScale = occupant.squashFactor
           val topUpSprite = assets.getWaitingBayBusSprite(occupant.color, occupant.capacity)
           val passengerSprite = assets.getPassengerSprite(occupant.color)
@@ -1032,7 +1053,7 @@ fun WaitingSlotsRow(
         }
       }
 
-      if (showOccupant && occupant != null) {
+      if (showOccupant) {
         val remaining = (occupant.capacity - occupant.boardedCount).coerceAtLeast(0)
         BusSeatCounterPill(
           countText = remaining.toString(),
@@ -1131,6 +1152,7 @@ fun ParkingLotCanvas(
   onLotTap: (Float, Float) -> Unit,
   modifier: Modifier = Modifier,
   isOrthographicLot: Boolean = false,
+  isVipSelectionActive: Boolean = false,
 ) {
   val assets = rememberAssetManager()
   val textMeasurer = rememberTextMeasurer()
@@ -1216,10 +1238,10 @@ fun ParkingLotCanvas(
         val shakeJitter =
           if (v.shakePhase > 0f) sin(v.shakePhase * 28.0).toFloat() * 3.dp.toPx() * v.shakePhase else 0f
         val (sdx, sdy) =
-          if (isOrthographicLot) v.direction.dx to v.direction.dy
+          if (isOrthographicLot) v.effectiveDx to v.effectiveDy
           else isoScreenDirection(v.direction)
-        val bx = v.x + v.direction.dx * v.bumpOffset
-        val by = v.y + v.direction.dy * v.bumpOffset
+        val bx = v.x + (if (isOrthographicLot) v.effectiveDx else v.direction.dx) * v.bumpOffset
+        val by = v.y + (if (isOrthographicLot) v.effectiveDy else v.direction.dy) * v.bumpOffset
         val basePos = m.isoToScreen(bx, by)
         val cx = basePos.x - sdy * shakeJitter
         val liftPx = v.shuffleLiftOffset * cellPx
@@ -1231,6 +1253,23 @@ fun ParkingLotCanvas(
             color = Color.Black.copy(alpha = 0.24f * liftFrac),
             topLeft = Offset(basePos.x - cellPx * 0.56f, basePos.y - cellPx * 0.26f + 3.dp.toPx()),
             size = Size(cellPx * 1.12f, cellPx * 0.52f),
+          )
+        }
+
+        if (isVipSelectionActive && v.stage == VehicleStage.IN_LOT) {
+          val pulse = 0.88f + 0.14f * handBob
+          val haloW = cellPx * 1.48f * pulse
+          val haloH = cellPx * 1.05f * pulse
+          drawOval(
+            color = GoldCoin.copy(alpha = 0.24f + 0.16f * handBob),
+            topLeft = Offset(cx - haloW * 0.5f, cy - haloH * 0.5f),
+            size = Size(haloW, haloH),
+          )
+          drawOval(
+            color = Color(0xFFFFF59D).copy(alpha = 0.78f + 0.22f * handBob),
+            topLeft = Offset(cx - haloW * 0.5f, cy - haloH * 0.5f),
+            size = Size(haloW, haloH),
+            style = Stroke(width = 2.2.dp.toPx()),
           )
         }
 
@@ -1408,22 +1447,17 @@ private fun DrawScope.drawOrthoLotBusSprite(
   scaleMul: Float = 1f,
   alpha: Float = 1f,
 ) {
-  val renderAngle = angleOverrideDeg ?: v.direction.angleDeg
+  val renderAngle = angleOverrideDeg ?: v.effectiveAngleDeg
   val normAngle = ((renderAngle % 360f) + 360f) % 360f
-  val (spriteAngle, residualDeg) =
-    if (angleOverrideDeg != null) {
-      val qAngle = (((normAngle / 5f).roundToInt() * 5) % 360).toFloat()
-      val res = ((normAngle - qAngle + 540f) % 360f) - 180f
-      qAngle to res
-    } else {
-      renderAngle to 0f
-    }
+  val qAngle = (((normAngle / 30f).roundToInt() * 30) % 360).toFloat()
+  val residualDeg = ((normAngle - qAngle + 540f) % 360f) - 180f
   val sprite =
     assets.getOrthoBusSprite(
       color = v.color,
-      angleDeg = spriteAngle,
+      angleDeg = qAngle,
       lengthInCells = lengthOverrideCells ?: v.lengthInCells,
       widthInCells = widthOverrideCells ?: v.widthInCells,
+      isMystery = v.isMystery,
     )
   val drawSize =
     cellPx * (com.example.game.OrthoProjection.SPRITE_SIZE_PX / com.example.game.OrthoProjection.PX_PER_CELL) *
@@ -1573,16 +1607,10 @@ private fun DrawScope.drawOpenTopBusBody(
   val curTop = openCenterY - curH * 0.5f
   val cornerRadius = CornerRadius(min(curW, fullOpenW) * 0.14f)
 
-  // Clean matching-color recessed sunroof when empty; richer shaded bus-color cabin floor when passengers are seated
-  val sunTopColor =
-    if (visibleHeads > 0) lerp(vehicle.color.roofDark, Color(0xFF0B1220), 0.32f)
-    else lerp(vehicle.color.roofMain, vehicle.color.roofDark, 0.16f)
-  val sunMidColor =
-    if (visibleHeads > 0) lerp(vehicle.color.roofDark, vehicle.color.roofMain, 0.12f)
-    else vehicle.color.roofMain
-  val sunBotColor =
-    if (visibleHeads > 0) lerp(vehicle.color.roofDark, vehicle.color.roofMain, 0.25f)
-    else lerp(vehicle.color.roofMain, vehicle.color.roofLight, 0.24f)
+  // Always keep the recessed sunroof bright in the bus's exact matching color (never dull/darkened when seated)
+  val sunTopColor = lerp(vehicle.color.roofMain, vehicle.color.roofDark, 0.16f)
+  val sunMidColor = vehicle.color.roofMain
+  val sunBotColor = lerp(vehicle.color.roofMain, vehicle.color.roofLight, 0.24f)
 
   drawRoundRect(
     brush =
@@ -1938,6 +1966,7 @@ fun PlayfieldEffectsOverlay(
   totalSlots: Int,
   modifier: Modifier = Modifier,
   isOrthographicLot: Boolean = false,
+  vipHelicopter: VipHelicopterState? = null,
 ) {
   val assets = rememberAssetManager()
   val textMeasurer = rememberTextMeasurer()
@@ -2305,6 +2334,305 @@ fun PlayfieldEffectsOverlay(
         textLayoutResult = layout,
         topLeft = Offset(ft.x * w - layout.size.width / 2f, ft.y * h - layout.size.height / 2f),
       )
+    }
+
+    // 5. VIP Helicopter Airlift + Spinning Blue Rotor (rendered cleanly above playfield)
+    if (vipHelicopter != null) {
+      val airliftBus = vehicles.firstOrNull { it.id == vipHelicopter.targetVehicleId }
+      val startLotScreen = m.isoToScreen(vipHelicopter.busStartX, vipHelicopter.busStartY)
+      val startPos = Offset(startLotScreen.x, startLotScreen.y + lotTop)
+      val cap = airliftBus?.capacity ?: 16
+      val slotLayout =
+        computeParkedSlotBusLayout(
+          canvasW = w,
+          canvasH = h,
+          densityPxPerDp = 1.dp.toPx(),
+          slotIndex = vipHelicopter.targetSlotIndex,
+          capacity = cap,
+        )
+      val destPos = Offset(slotLayout.centerX, slotLayout.centerY)
+
+      val heliBody = assets.getVipHelicopterBody()
+      val rotorSheet = assets.getVipHelicopterRotorSheet()
+      val heliW = maxOf(w * 0.27f, 96.dp.toPx())
+      val heliH =
+        if (heliBody != null) heliW * (heliBody.height.toFloat() / heliBody.width.toFloat())
+        else heliW * 0.66f
+
+      val hoverCablePx = 42.dp.toPx()
+      val carryCablePx = 30.dp.toPx()
+      val liftHeightPx = 18.dp.toPx()
+      val carryFlyLeft = destPos.x <= startPos.x + 2f
+
+      var busPos: Offset? = null
+      var busScaleLift = 1f
+      var busCarryFrac = 0f
+      var cableAttachFrac = 0f
+      var cableStartY = 0f
+      var heliPos: Offset
+      var bodyTiltDeg = 0f
+      var phaseFlyLeft = true
+
+      when (vipHelicopter.phase) {
+        VipHeliPhase.APPROACHING_BUS -> {
+          val t = vipHelicopter.phaseProgress.coerceIn(0f, 1f)
+          val eased = 1f - (1f - t) * (1f - t) * (1f - t)
+          val entryStart = Offset(w * 1.24f, maxOf(h * 0.14f, startPos.y - h * 0.25f))
+          val entryEnd = Offset(startPos.x, startPos.y - hoverCablePx - heliH * 0.28f)
+          heliPos =
+            Offset(
+              entryStart.x + (entryEnd.x - entryStart.x) * eased,
+              entryStart.y + (entryEnd.y - entryStart.y) * eased,
+            )
+          phaseFlyLeft = true
+          bodyTiltDeg = -11f * (1f - eased)
+          busPos = startPos
+          busScaleLift = 1f
+          busCarryFrac = 0f
+          cableAttachFrac = 0f
+        }
+        VipHeliPhase.HOVER_GRABBING -> {
+          val t = vipHelicopter.phaseProgress.coerceIn(0f, 1f)
+          val hoverBob = sin(t * PI * 2.0).toFloat() * 3.dp.toPx()
+          val lifted = (t * t) * liftHeightPx
+          val curBusPos = Offset(startPos.x, startPos.y - lifted)
+          busPos = curBusPos
+          busScaleLift = 1f + 0.08f * t
+          busCarryFrac = 0f
+          cableAttachFrac = (t / 0.45f).coerceIn(0f, 1f)
+          heliPos = Offset(startPos.x, startPos.y - hoverCablePx - heliH * 0.28f - lifted * 0.55f + hoverBob)
+          phaseFlyLeft = if (t > 0.6f) carryFlyLeft else true
+          bodyTiltDeg = (if (phaseFlyLeft) -1f else 1f) * 3f * t
+          cableStartY = heliPos.y + heliH * 0.28f
+        }
+        VipHeliPhase.CARRYING_TO_VIP -> {
+          val t = vipHelicopter.phaseProgress.coerceIn(0f, 1f)
+          val eased = t * t * (3f - 2f * t)
+          val arcLift = sin(t * PI).toFloat() * 44.dp.toPx()
+          val startLiftPos = Offset(startPos.x, startPos.y - liftHeightPx)
+          val curBusPos =
+            Offset(
+              startLiftPos.x + (destPos.x - startLiftPos.x) * eased,
+              startLiftPos.y + (destPos.y - startLiftPos.y) * eased - arcLift,
+            )
+          busPos = curBusPos
+          busScaleLift = 1.08f - 0.06f * eased
+          busCarryFrac = eased
+          val curCable = carryCablePx * (1f - eased * 0.55f)
+          heliPos = Offset(curBusPos.x, curBusPos.y - curCable - heliH * 0.24f)
+          cableStartY = heliPos.y + heliH * 0.28f
+          cableAttachFrac = (1f - ((t - 0.86f) / 0.14f).coerceIn(0f, 1f))
+          phaseFlyLeft = carryFlyLeft
+          bodyTiltDeg = (if (phaseFlyLeft) -1f else 1f) * 11f * sin(t * PI).toFloat()
+        }
+        VipHeliPhase.FLYING_AWAY -> {
+          val t = vipHelicopter.phaseProgress.coerceIn(0f, 1f)
+          val eased = t * t
+          val exitStart = Offset(destPos.x, destPos.y - carryCablePx * 0.45f - heliH * 0.24f)
+          val exitEnd = Offset(-w * 0.26f, h * 0.08f)
+          heliPos =
+            Offset(
+              exitStart.x + (exitEnd.x - exitStart.x) * eased,
+              exitStart.y + (exitEnd.y - exitStart.y) * eased,
+            )
+          phaseFlyLeft = true
+          bodyTiltDeg = -14f * (0.3f + 0.7f * eased)
+          busPos = null
+          cableAttachFrac = 0f
+        }
+      }
+
+      // Ground shadow under helicopter/bus
+      val groundShadowCenter =
+        if (busPos != null) {
+          Offset(
+            startPos.x + (destPos.x - startPos.x) * busCarryFrac,
+            startPos.y + (destPos.y - startPos.y) * busCarryFrac + 14.dp.toPx(),
+          )
+        } else {
+          Offset(heliPos.x, heliPos.y + heliH * 1.1f)
+        }
+      val shadowVis =
+        if (heliPos.x < -heliW * 0.3f || heliPos.x > w + heliW * 0.3f) 0f
+        else 0.24f
+      if (shadowVis > 0.01f) {
+        drawOval(
+          color = Color.Black.copy(alpha = shadowVis),
+          topLeft = Offset(groundShadowCenter.x - heliW * 0.28f, groundShadowCenter.y - heliH * 0.10f),
+          size = Size(heliW * 0.56f, heliH * 0.20f),
+        )
+      }
+
+      // Draw carried bus while it is still airlifted (APPROACHING_BUS / HOVER_GRABBING / CARRYING_TO_VIP)
+      if (airliftBus != null && busPos != null && airliftBus.stage == VehicleStage.VIP_AIRLIFT) {
+        val swayDeg =
+          if (vipHelicopter.phase == VipHeliPhase.CARRYING_TO_VIP || vipHelicopter.phase == VipHeliPhase.HOVER_GRABBING) {
+            sin(vipHelicopter.rotorTimerSec * 7.5).toFloat() * 2.5f * (1f - busCarryFrac)
+          } else {
+            0f
+          }
+        val morphT = ((busCarryFrac - 0.55f) / 0.45f).coerceIn(0f, 1f)
+        val lotAlpha = 1f - morphT
+        val parkedAlpha = morphT
+
+        if (lotAlpha > 0.01f) {
+          if (isOrthographicLot) {
+            val lotBodyW = airliftBus.widthInCells * 0.92f * cellPx
+            val lotBodyH = airliftBus.lengthInCells * 0.94f * cellPx
+            val targetRatio =
+              ((slotLayout.drawW / lotBodyW.coerceAtLeast(1f)) + (slotLayout.drawH / lotBodyH.coerceAtLeast(1f))) * 0.5f
+            val curScale = busScaleLift + (targetRatio - busScaleLift) * busCarryFrac
+            drawOrthoLotBusSprite(
+              assets = assets,
+              textMeasurer = textMeasurer,
+              v = airliftBus,
+              center = busPos,
+              cellPx = cellPx,
+              angleOverrideDeg = airliftBus.effectiveAngleDeg + swayDeg,
+              scaleMul = curScale,
+              alpha = lotAlpha,
+            )
+          } else {
+            val lotSprite = assets.getBestIsoBusSprite(airliftBus.color, isoViewForDirection(airliftBus.direction))
+            if (lotSprite != null) {
+              val baseDrawSize = cellPx * (IsoProjection.SPRITE_SIZE_PX / IsoProjection.PX_PER_CELL)
+              val targetSize = maxOf(slotLayout.drawW, slotLayout.drawH) * 1.45f
+              val drawSize = (baseDrawSize * busScaleLift) + (targetSize - baseDrawSize * busScaleLift) * busCarryFrac
+              withTransform({
+                translate(busPos.x, busPos.y)
+                rotate(swayDeg, pivot = Offset.Zero)
+              }) {
+                drawImage(
+                  image = lotSprite,
+                  dstOffset = IntOffset((-drawSize * 0.5f).roundToInt(), (-drawSize * 0.5f).roundToInt()),
+                  dstSize = IntSize(drawSize.roundToInt().coerceAtLeast(1), drawSize.roundToInt().coerceAtLeast(1)),
+                  alpha = lotAlpha,
+                )
+              }
+            }
+          }
+        }
+
+        if (parkedAlpha > 0.01f) {
+          val parkedSprite = assets.getParkedBusSprite(airliftBus.color, airliftBus.capacity)
+          val settleScale = 0.94f + 0.06f * morphT
+          val pw = (slotLayout.drawW * settleScale).roundToInt().coerceAtLeast(1)
+          val ph = (slotLayout.drawH * settleScale).roundToInt().coerceAtLeast(1)
+          withTransform({
+            translate(busPos.x, busPos.y)
+            rotate(slotLayout.tiltDeg, pivot = Offset.Zero)
+          }) {
+            drawImage(
+              image = parkedSprite,
+              dstOffset = IntOffset(-pw / 2, -ph / 2),
+              dstSize = IntSize(pw, ph),
+              alpha = parkedAlpha,
+            )
+          }
+        }
+
+        // Hoist cable + golden grapple hook
+        if (cableAttachFrac > 0.02f) {
+          val hookEnd =
+            Offset(
+              heliPos.x + (busPos.x - heliPos.x) * cableAttachFrac,
+              cableStartY + (busPos.y - cableStartY) * cableAttachFrac,
+            )
+          drawLine(
+            color = Color(0xFF1F2937),
+            start = Offset(heliPos.x, cableStartY),
+            end = hookEnd,
+            strokeWidth = 3.2.dp.toPx(),
+            cap = StrokeCap.Round,
+          )
+          drawLine(
+            color = Color(0xFFFFD54F),
+            start = Offset(heliPos.x, cableStartY),
+            end = hookEnd,
+            strokeWidth = 1.6.dp.toPx(),
+            cap = StrokeCap.Round,
+          )
+          drawCircle(
+            color = GoldCoin,
+            radius = 4.0.dp.toPx(),
+            center = hookEnd,
+          )
+          drawCircle(
+            color = Color(0xFF1F2937),
+            radius = 4.0.dp.toPx(),
+            center = hookEnd,
+            style = Stroke(width = 1.2.dp.toPx()),
+          )
+        }
+      }
+
+      // Draw glossy red/white helicopter body + spinning blue top rotor
+      withTransform({
+        translate(heliPos.x, heliPos.y)
+        rotate(degrees = bodyTiltDeg, pivot = Offset.Zero)
+      }) {
+        if (heliBody != null) {
+          withTransform({
+            if (phaseFlyLeft) scale(scaleX = -1f, scaleY = 1f, pivot = Offset.Zero)
+          }) {
+            drawImage(
+              image = heliBody,
+              dstOffset = IntOffset((-heliW * 0.5f).roundToInt(), (-heliH * 0.5f).roundToInt()),
+              dstSize = IntSize(heliW.roundToInt().coerceAtLeast(1), heliH.roundToInt().coerceAtLeast(1)),
+            )
+          }
+        }
+
+        if (rotorSheet != null) {
+          val cols = 4
+          val rows = 3
+          val cellW = rotorSheet.width / cols
+          val cellH = rotorSheet.height / rows
+          val mastX = (if (phaseFlyLeft) (0.5f - 0.525f) else (0.525f - 0.5f)) * heliW
+          val mastY = (0.104f - 0.5f) * heliH
+          val rotorSize = heliW * 1.54f
+          val spinDeg = (vipHelicopter.rotorTimerSec * 560f) % 360f
+          val blurCol = (vipHelicopter.rotorTimerSec * 20f).toInt() % 4
+          val bladeCol = (vipHelicopter.rotorTimerSec * 16f).toInt() % 3
+
+          withTransform({
+            translate(mastX, mastY)
+            scale(scaleX = 1f, scaleY = 0.40f, pivot = Offset.Zero)
+            rotate(degrees = spinDeg, pivot = Offset.Zero)
+          }) {
+            // Subtle high-speed blue rotor disc aura underneath
+            drawImage(
+              image = rotorSheet,
+              srcOffset = IntOffset(blurCol * cellW, 2 * cellH),
+              srcSize = IntSize(cellW, cellH),
+              dstOffset = IntOffset((-rotorSize * 0.5f).roundToInt(), (-rotorSize * 0.5f).roundToInt()),
+              dstSize = IntSize(rotorSize.roundToInt().coerceAtLeast(1), rotorSize.roundToInt().coerceAtLeast(1)),
+              alpha = 0.36f,
+            )
+            // Clearly visible spinning 4-blade blue propeller
+            drawImage(
+              image = rotorSheet,
+              srcOffset = IntOffset(bladeCol * cellW, 1 * cellH),
+              srcSize = IntSize(cellW, cellH),
+              dstOffset = IntOffset((-rotorSize * 0.5f).roundToInt(), (-rotorSize * 0.5f).roundToInt()),
+              dstSize = IntSize(rotorSize.roundToInt().coerceAtLeast(1), rotorSize.roundToInt().coerceAtLeast(1)),
+              alpha = 0.96f,
+            )
+          }
+
+          drawCircle(
+            color = Color(0xFFE2E8F0),
+            radius = (heliW * 0.034f).coerceAtLeast(2.dp.toPx()),
+            center = Offset(mastX, mastY),
+          )
+          drawCircle(
+            color = Color(0xFF1E3A8A),
+            radius = (heliW * 0.034f).coerceAtLeast(2.dp.toPx()),
+            center = Offset(mastX, mastY),
+            style = Stroke(width = 1.4.dp.toPx()),
+          )
+        }
+      }
     }
   }
 }

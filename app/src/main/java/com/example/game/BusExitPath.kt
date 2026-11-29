@@ -199,7 +199,7 @@ internal fun buildBusExitPath(
 
   val (rawDx, rawDy) =
     if (isOrthographicLot) {
-      vehicle.direction.dx to vehicle.direction.dy
+      vehicle.effectiveDx to vehicle.effectiveDy
     } else {
       when (vehicle.direction) {
         Direction.RIGHT, Direction.UP_RIGHT -> IsoProjection.UX to IsoProjection.UY
